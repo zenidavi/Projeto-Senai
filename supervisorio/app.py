@@ -68,6 +68,8 @@ def create_app(db_path=None, image_dir=IMAGE_DIR, *, camera_web=True, somente_le
     registrar_ocorrencias(app, banco, somente_leitura)
     from supervisorio.tensao import registrar_tensao
     registrar_tensao(app, simulacao=simulacao)
+    from supervisorio.roi_web import registrar_roi
+    registrar_roi(app, banco, image_dir, somente_leitura, simulacao)
     return app
 
 

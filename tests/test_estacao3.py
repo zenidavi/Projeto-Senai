@@ -180,7 +180,7 @@ class ScriptsTests(unittest.TestCase):
                  patch.object(inferencia, "conectar_serial", return_value=None), \
                  patch.object(inferencia, "processar_frame", return_value=(frame, deteccoes)), \
                  patch.object(inferencia, "inicializar_banco", side_effect=lambda: database.inicializar_banco(db)), \
-                 patch.object(inferencia, "registrar_ciclo", side_effect=lambda e, p, f, v: registrar(e, p, f, v, db_path=db)), \
+                 patch.object(inferencia, "registrar_ciclo", side_effect=lambda e, p, f, v, **kwargs: registrar(e, p, f, v, db_path=db, **kwargs)), \
                  patch.object(inferencia, "publicar_estado", side_effect=lambda s, d: database.publicar_estado(s, d, db)), \
                  patch.object(inferencia, "versao_modelo", return_value="TESTE"), \
                  patch.object(config, "SAVE_IMAGES", False), \

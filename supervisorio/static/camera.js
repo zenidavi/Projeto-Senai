@@ -10,16 +10,20 @@
   const token=painel.dataset.token;
   let enviando=false, ultimoClique=0;
   const proximo=(ms)=>setTimeout(atualizarVideo,ms);
+  function estadoVideo(texto, classe) {
+    if (videoStatus.textContent !== texto) videoStatus.textContent = texto;
+    videoStatus.className = 'status ' + classe;
+  }
 
   function atualizarVideo(){
     if(document.hidden){proximo(1000);return;}
     foto.onload=function(){
       foto.hidden=false;placeholder.hidden=true;
-      videoStatus.textContent='● Imagem atualizada';proximo(65);
+      estadoVideo('Imagem atualizada', 'online');proximo(65);
     };
     foto.onerror=function(){
       foto.hidden=true;placeholder.hidden=false;
-      videoStatus.textContent='Aguardando inferência...';proximo(1000);
+      estadoVideo('Prévia indisponível', 'offline');proximo(1000);
     };
     foto.src='/api/video/frame?t='+Date.now();
   }
@@ -32,10 +36,11 @@
       const r=await fetch('/api/video/controle/estado',{cache:'no-store',signal:AbortSignal.timeout(3000)});
       if(!r.ok)throw Error('HTTP '+r.status);
       const d=await r.json();
-      if(!enviando&&Date.now()-ultimoClique>1700)controleStatus.textContent=d.motivo;
+      if(!enviando&&Date.now()-ultimoClique>1700&&controleStatus.textContent!==d.motivo)controleStatus.textContent=d.motivo;
       botao.disabled=enviando||!d.pronto||Date.now()-ultimoClique<2200;
     }catch(e){
-      botao.disabled=true;controleStatus.textContent='Sem comunicação com o controle local.';
+      botao.disabled=true;
+      if(controleStatus.textContent!=='Sem comunicação com o controle local.')controleStatus.textContent='Sem comunicação com o controle local.';
     }finally{setTimeout(atualizarControle,1000);}
   }
 

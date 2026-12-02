@@ -1,21 +1,25 @@
 <section id="estacao3-camera-supervisorio" class="painel camera-web-painel"
          aria-labelledby="camera-web-titulo" data-token="{{ camera_token|default('') }}">
-  <div class="camera-web-cabecalho">
-    <h2 id="camera-web-titulo">Câmera ao vivo · YOLOv8</h2>
-    <span id="camera-web-status" role="status">Aguardando inferência...</span>
+  <div class="secao-titulo">
+    <div class="titulo-icone">{{ icone('camera') }}<h2 id="camera-web-titulo">Câmera da estação</h2></div>
+    <span id="camera-web-status" class="status" role="status">Consultando…</span>
   </div>
   <div class="camera-web-corpo">
     <img id="camera-web-imagem" alt="Imagem da Estação 3 com detecções YOLOv8" hidden>
-    <p id="camera-web-placeholder">Inicie python inferencia.py para visualizar a câmera.</p>
+    <div id="camera-web-placeholder" class="camera-placeholder">
+      <span class="camera-placeholder-icone">{{ icone('camera') }}</span>
+      <strong>Sem imagem ao vivo</strong>
+      <p>A prévia fica disponível quando a inferência publica uma imagem recente.</p>
+    </div>
   </div>
   {% if not somente_leitura %}
-  <div class="camera-web-controles">
-    <div class="camera-web-descricao">
-      <strong>Inspeção manual — piloto local</strong>
-      <span id="camera-web-controle-estado" aria-live="polite">Verificando conexão...</span>
+    <div class="camera-web-controles">
+      <div>
+        <strong>Inspeção manual</strong>
+        <span id="camera-web-controle-estado" role="status">Verificando conexão…</span>
+      </div>
+      <button type="button" id="camera-web-iniciar" class="principal" disabled>Iniciar inspeção</button>
     </div>
-    <button type="button" id="camera-web-iniciar" disabled>Iniciar inspeção</button>
-  </div>
-  <p class="camera-web-instrucao">Use a tecla <b>I</b> na janela da IA ou o botão no navegador em modo manual com a serial desabilitada. O resultado aparece no histórico ao final do ciclo.</p>
+    <p class="nota">Com a Serial desabilitada, use o botão acima ou a tecla <kbd>I</kbd> na janela da IA. O resultado aparece no histórico ao final do ciclo.</p>
   {% endif %}
 </section>

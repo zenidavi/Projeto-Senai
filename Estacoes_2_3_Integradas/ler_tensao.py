@@ -8,46 +8,70 @@ AVISO: nao executar ao mesmo tempo que inferencia.py com USE_SERIAL=True
 ou Monitor Serial da Arduino IDE. Nao envia comandos de movimento.
 """
 import argparse
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
+import re
 import sqlite3
 import time
 
+GRUPO2 = "GRUPO2"
+LEGADO = "LEGADO"
+LIMITE_GRUPO2_V = 2.70
+TETO_GRUPO2_V = 25.00
+FORMATO_GRUPO2 = re.compile(r"Tensao: ([0-9]+(?:\.[0-9]+)?) V -> (APROVADO|REPROVADO)")
+
 
 def interpretar(linha):
-    """Retorna (volts, status) ou None quando a linha nao e uma medicao valida."""
-    partes = linha.strip().split(";")
-    if len(partes) != 3 or partes[0] != "TENSAO":
+    """Retorna (volts, status, perfil) para a telemetria antiga ou do Grupo 2."""
+    linha = linha.strip()
+    texto = FORMATO_GRUPO2.fullmatch(linha)
+    partes = linha.split(";")
+    if texto:
+        tensao, resultado = texto.groups()
+        perfil = GRUPO2
+    elif len(partes) == 3 and partes[0] == "TENSAO":
+        _, tensao, resultado = partes
+        perfil = LEGADO
+    elif len(partes) == 4 and partes[0] == "TENSAO" and partes[3] == GRUPO2:
+        _, tensao, resultado, perfil = partes
+    else:
         return None
-    if partes[2] not in ("APROVADO", "REPROVADO"):
+    if resultado not in ("APROVADO", "REPROVADO"):
         return None
     try:
-        valor = float(partes[1])
+        valor = float(tensao)
     except ValueError:
         return None
-    if not (0 <= valor <= 2.5):
+    teto = TETO_GRUPO2_V if perfil == GRUPO2 else 2.5
+    if not (0 <= valor <= teto):
         return None
-    return valor, partes[2]
+    return valor, resultado, perfil
 
 
 def preparar_banco(destino):
     destino.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(destino) as con:
+    with closing(sqlite3.connect(destino)) as con, con:
+        con.execute("BEGIN IMMEDIATE")
         con.execute("""CREATE TABLE IF NOT EXISTS medicoes_tensao (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             horario_local TEXT NOT NULL,
             tensao_v REAL NOT NULL,
             resultado TEXT NOT NULL,
-            porta TEXT NOT NULL
+            porta TEXT NOT NULL,
+            perfil TEXT NOT NULL DEFAULT 'LEGADO'
         )""")
+        colunas = {linha[1] for linha in con.execute("PRAGMA table_info(medicoes_tensao)")}
+        if "perfil" not in colunas:
+            con.execute("ALTER TABLE medicoes_tensao ADD COLUMN perfil TEXT NOT NULL DEFAULT 'LEGADO'")
 
 
-def registrar(destino, porta, tensao_v, resultado):
-    with sqlite3.connect(destino) as con:
+def registrar(destino, porta, tensao_v, resultado, perfil=LEGADO):
+    with closing(sqlite3.connect(destino)) as con, con:
         con.execute("""INSERT INTO medicoes_tensao
-            (horario_local, tensao_v, resultado, porta) VALUES (?, ?, ?, ?)""",
+            (horario_local, tensao_v, resultado, porta, perfil) VALUES (?, ?, ?, ?, ?)""",
             (datetime.now().astimezone().isoformat(timespec="seconds"),
-             tensao_v, resultado, porta))
+             tensao_v, resultado, porta, perfil))
 
 
 def main():
@@ -82,10 +106,10 @@ def main():
                 if medicao is None:
                     print("Arduino:", linha)
                     continue
-                tensao, resultado = medicao
+                tensao, resultado, perfil = medicao
                 print(f"Tensão: {tensao:.2f} V | {resultado}")
                 if args.gravar:
-                    registrar(args.db, args.porta, tensao, resultado)
+                    registrar(args.db, args.porta, tensao, resultado, perfil)
     except KeyboardInterrupt:
         print("\nMonitor encerrado.")
     except (OSError, sqlite3.Error) as exc:

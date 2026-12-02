@@ -10,18 +10,18 @@
     {% for chave, nome in [('inicio_a','A · Início'), ('fim_a','A · Fim'), ('inicio_b','B · Início'), ('fim_b','B · Fim')] %}
     <label>{{ nome }}<input type="date" name="{{ chave }}" value="{{ request.args.get(chave,'') }}" required></label>
     {% endfor %}
-    <label>Origem<select name="origem">
+    <div class="campo"><label for="comparar-origem">Origem</label><select id="comparar-origem" name="origem">
       {% for chave, nome in [('', 'Todas'), ('real', 'Real'), ('simulador', 'Simulada')] %}
       <option value="{{ chave }}"{% if request.args.get('origem','') == chave %} selected{% endif %}>{{ nome }}</option>
       {% endfor %}
-    </select></label>
-    <div class="form-largo"><button type="submit">Comparar períodos</button></div>
+    </select></div>
+    <div class="form-largo"><button class="principal" type="submit">Comparar períodos</button></div>
   </form>
 </section>
 {% if resultados %}
 <section class="painel">
   <h2>Resultado da comparação</h2>
-  <div class="tabela"><table><thead><tr><th>Indicador</th><th>Período A</th><th>Período B</th><th>Variação (B − A)</th></tr></thead>
+  <div class="tabela" tabindex="0" role="region" aria-label="Indicadores comparados"><table><thead><tr><th scope="col">Indicador</th><th scope="col">Período A</th><th scope="col">Período B</th><th scope="col">Variação (B − A)</th></tr></thead>
   <tbody>
   {% for nome, chave, un, delta in [('Inspeções','total','',''), ('NOK','nok','',''),
       ('Taxa de NOK','taxa_nok_pct','%',' p.p.'), ('Inconclusivas','inconclusivos','',''),

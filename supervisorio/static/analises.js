@@ -14,7 +14,11 @@ function lerFiltros() {
   }
   return qs;
 }
-function texto(id, valor) { byId(id).textContent = valor == null || valor === '' ? '—' : String(valor); }
+function texto(id, valor) {
+  const elemento = byId(id);
+  const nova = valor == null || valor === '' ? '—' : String(valor);
+  if (elemento.textContent !== nova) elemento.textContent = nova;
+}
 function informarErro(erro) {
   const el = byId('erro');
   el.hidden = !erro;
@@ -46,8 +50,8 @@ function desenharDistribuicao(r) {
   texto('leg-nok', `${n(r.nok)} · ${pct(total ? 100*r.nok/total : null)}`);
   texto('leg-inc', `${n(r.inconclusivos)} · ${pct(total ? 100*r.inconclusivos/total : null)}`);
   byId('anel').style.background = total
-    ? `conic-gradient(#39cf9b 0 ${p1}%, #f57887 ${p1}% ${p1+p2}%, #ffca78 ${p1+p2}% 100%)`
-    : '#304352';
+    ? `conic-gradient(var(--ok) 0 ${p1}%, var(--nok) ${p1}% ${p1+p2}%, var(--inc) ${p1+p2}% 100%)`
+    : '';
   byId('anel').setAttribute('aria-label', `Total ${total}; OK ${r.ok}; NOK ${r.nok}; inconclusivos ${r.inconclusivos}`);
 }
 function linhasGrupos(id, grupos, todos) {
@@ -81,19 +85,28 @@ function linhasGrupos(id, grupos, todos) {
 }
 function desenharTendencia(dias) {
   const parent = byId('tendencia'); parent.replaceChildren();
+  const tabela = byId('tendencia-valores');
+  tabela.replaceChildren();
+  byId('tendencia-detalhes').hidden = !dias?.length;
   if (!dias?.length) { parent.append(novo('p','vazio','Ainda não há inspeções nesse período.')); return; }
   const maximo = Math.max(1, ...dias.map(d=>d.total));
   // Barras empilhadas; zero dias sem dados nao e inventado.
   for (const d of dias) {
     const col = novo('div','dia-col');
+    col.setAttribute('aria-hidden', 'true');
     col.title = `${d.dia}: ${d.total} inspeções · OK ${d.ok} · NOK ${d.nok} · INC ${d.inconclusivos}`;
     const numeros = novo('span','dia-total', String(d.total));
-    const faixa = novo('div','dia-faixa'); faixa.style.height = `${Math.max(3,100*d.total/maximo)}%`;
+    const faixa = novo('div','dia-faixa'); faixa.style.height = `${100*d.total/maximo}%`;
     for (const [tipo, valor] of [['ok',d.ok], ['nok',d.nok], ['inc',d.inconclusivos]]) {
       if (valor > 0) { const parte=novo('div',`dia-segmento ${tipo}`); parte.style.height=`${100*valor/d.total}%`; faixa.append(parte); }
     }
     const rotulo = novo('span','dia-rotulo',d.dia.slice(8,10)+'/'+d.dia.slice(5,7));
     col.append(numeros,faixa,rotulo); parent.append(col);
+    const tr = novo('tr');
+    for (const valor of [d.dia.split('-').reverse().join('/'), d.total, d.ok, d.nok, d.inconclusivos]) {
+      tr.append(novo('td', null, String(valor)));
+    }
+    tabela.append(tr);
   }
 }
 function desenharHistorico(dados) {
@@ -153,13 +166,10 @@ async function carregarDiagnostico() {
     const inicio=performance.now();
     const s=await requisicao('/api/analises/diagnostico');
     texto('diag-api',`${n(performance.now()-inicio)} ms`);
-    texto('status-estacao',s.simulacao ? 'SIMULAÇÃO' : s.online ? s.estado : 'SEM CONEXÃO');
-    byId('status-estacao').className='status '+(s.online?'online':'offline');
-    const statusMenu = byId('cc-side-live');
-    if (statusMenu) {
-      statusMenu.textContent = s.simulacao ? 'Modo simulação' : s.online ? 'Estação online' : 'Estação sem atualização';
-      byId('cc-dot')?.classList.toggle('online', s.online);
-    }
+    const estados = {INICIALIZANDO: 'Inicializando', AGUARDANDO: 'Aguardando',
+      INSPECIONANDO: 'Inspecionando', CONCLUIDO: 'Concluído', FALHA: 'Falha'};
+    texto('status-estacao', s.simulacao ? 'Simulação' : s.online ? estados[s.estado] || s.estado : 'Sem conexão');
+    byId('status-estacao').className = 'status ' + (!s.online ? 'offline' : s.estado === 'FALHA' ? 'falha' : 'online');
     texto('diag-camera',s.simulacao ? 'Simulada' : s.online && s.camera===true ? 'Disponível' : s.online && s.camera===false ? 'Falha' : 'Sem confirmação');
     texto('diag-modelo',s.simulacao ? 'Simulado' : s.online && s.modelo===true ? 'Carregado' : s.online && s.modelo===false ? 'Falha' : 'Sem confirmação');
     texto('diag-serial',s.serial);
@@ -184,13 +194,10 @@ async function carregarDiagnostico() {
       'jpeg-erro', 'fps-ia', 'fps-video', 'latencia', 'api', 'captura', 'codificacao',
       'publicacao']) texto('diag-' + id, '—');
     const falhaSQLite = e.detalhes?.sqlite === 'indisponivel';
-    const statusMenu = byId('cc-side-live');
-    if (statusMenu) statusMenu.textContent = 'Diagnóstico indisponível';
-    byId('cc-dot')?.classList.remove('online');
     texto('diag-sqlite', falhaSQLite ? 'Leitura indisponível' : 'Sem confirmação');
     byId('diag-motivo').textContent = e.message;
     texto('status-estacao', falhaSQLite ? 'SQLite indisponível' : 'Falha de comunicação com API');
-    byId('status-estacao').className='status offline';
+    byId('status-estacao').className='status falha';
   }
 }
 async function consultar(pagina, filtros) {
@@ -219,7 +226,10 @@ async function consultar(pagina, filtros) {
       (dados.resumo.total === 1 ? ' inspeção' : ' inspeções');
     byId('ultima-consulta').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR');
     return true;
-  } catch(e) { informarErro(e.message); }
+  } catch(e) {
+    informarErro(e.message);
+    texto('ultima-consulta', byId('exportacoes').hidden ? 'Consulta indisponível' : 'Exibindo a última consulta bem-sucedida');
+  }
   finally {
     carregando=false;
     botoes.forEach(botao => { botao.disabled = false; });

@@ -1,0 +1,37 @@
+{% from 'icones.html' import icone %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#04060F">
+  <title>{{ self.titulo() | striptags }} · Supervisório SENAI Volkswagen</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block recursos %}{% endblock %}
+</head>
+<body{% block atributos %}{% endblock %}>
+  <a class="salto" href="#conteudo">Pular para o conteúdo</a>
+  <div class="estrutura">
+    <aside class="lateral">
+      <a class="marca" href="{{ url_for('index') }}">
+        <span class="marca-icone">{{ icone('operacao') }}</span>
+        <span><strong>Supervisório</strong><small>SENAI · Volkswagen</small></span>
+      </a>
+      {% include 'abas.html' %}
+    </aside>
+    <main id="conteudo" class="conteudo" tabindex="-1"{% block atributos_main %}{% endblock %}>
+      <header class="cabecalho">
+        <div>
+          <div class="localizacao">{% block localizacao %}Estação 03{% endblock %}</div>
+          <h1>{% block titulo %}{% endblock %}</h1>
+          {% block subtitulo %}{% endblock %}
+        </div>
+        {% block cabecalho_extra %}{% endblock %}
+      </header>
+      {% if somente_leitura %}<p class="aviso-consulta">Modo somente leitura · Consulta ao histórico</p>{% endif %}
+      {% if simulacao %}<p class="aviso-simulacao">Modo simulação · Ciclos gerados por software</p>{% endif %}
+      {% block conteudo %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

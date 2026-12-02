@@ -1,0 +1,14 @@
+{% macro icone(nome) %}
+<svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  {% if nome == 'operacao' %}<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 21h10M12 18v3M6 11h3l2-3 3 6 2-3h2"/>
+  {% elif nome == 'tensao' %}<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>
+  {% elif nome == 'ocorrencias' %}<path d="M8 5H6a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-2"/><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 12h8m-8 4h5"/>
+  {% elif nome == 'analises' %}<path d="M4 4v16h16M8 15v2m4-7v7m4-10v10m4-13v13"/>
+  {% elif nome == 'comparar' %}<path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/>
+  {% elif nome == 'roi' %}<path d="M8 3H3v5m13-5h5v5m0 8v5h-5m-8 0H3v-5"/><rect x="8" y="8" width="8" height="8" rx="1"/>
+  {% elif nome == 'camera' %}<rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/>
+  {% elif nome == 'sinal' %}<path d="M3 12h4l2-5 4 10 2-5h6"/>
+  {% elif nome == 'historico' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+  {% endif %}
+</svg>
+{% endmacro %}

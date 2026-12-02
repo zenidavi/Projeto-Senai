@@ -151,7 +151,7 @@ class BancoCicloTests(unittest.TestCase):
              patch.object(inferencia, 'conectar_serial', return_value=None), \
              patch.object(inferencia, 'inicializar_banco', side_effect=lambda: db.inicializar_banco(self.path)), \
              patch.object(inferencia, 'publicar_estado', side_effect=lambda s,d: db.publicar_estado(s,d,self.path)), \
-             patch.object(inferencia, 'registrar_ciclo', side_effect=lambda e,p,f,v: registrar(e,p,f,v,db_path=self.path)), \
+             patch.object(inferencia, 'registrar_ciclo', side_effect=lambda e,p,f,v,**kwargs: registrar(e,p,f,v,db_path=self.path,**kwargs)), \
              patch.object(inferencia, 'processar_frame', return_value=(frame, [])), \
              patch('cv2.imshow'), patch('cv2.destroyAllWindows'), \
              patch('cv2.waitKey', return_value=ord('i')), redirect_stdout(io.StringIO()):

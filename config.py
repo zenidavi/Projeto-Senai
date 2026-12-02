@@ -43,3 +43,12 @@ SAVE_IMAGE_RESULTS = ("OK", "NOK", "INCONCLUSIVO")
 IMAGE_DIR = ROOT_DIR / "inspecoes_imagens"
 SERIAL_REQUIRE_ACK = True
 SERIAL_ACK_TIMEOUT = 1.0
+
+# Modo opt-in de bancada: mestre e motor DESCONECTADOS.
+# Defina ESTACAO3_PULSO_BANCADA=1 nos dois terminais para usar o novo protocolo.
+CAMERA_PULSO_BANCADA = os.environ.get("ESTACAO3_PULSO_BANCADA") == "1"
+if CAMERA_PULSO_BANCADA:
+    USE_SERIAL = True
+    SERIAL_REQUIRE_ACK = True
+    INSPECTION_MODE = "automatico"
+    SERIAL_PORT = os.environ.get("ESTACAO3_COM", SERIAL_PORT)

@@ -2,7 +2,7 @@
 
 **Projeto acadêmico de automação industrial:** sistema de visão computacional para avaliar a condição visual de peças na Estação 3 de uma mesa giratória. A webcam USB fornece imagens ao Python/OpenCV; o YOLOv8 Object Detection identifica a condição da tampa; uma máquina de estados determina **OK**, **NOK** ou **INCONCLUSIVO**. O sistema mantém histórico em SQLite e disponibiliza um supervisório Flask. A comunicação com o Arduino é opcional e a integração final com a mesa ainda está em desenvolvimento.
 
-> **Consolidação publicada:** o repositório agora integra prévia de câmera no supervisório, botão local de inspeção manual sem Serial, página `/analises` e relatórios CSV/PDF. O redesign completo de central de controle, os pesos `best.pt` e os datasets continuam fora desta branch. A integração com webcam e Arduino físicos ainda precisa ser validada.
+> **Supervisório Midnight:** operação, tensão, ocorrências, análises, comparação e calibração da área de inspeção usam a mesma navegação. O painel exporta relatórios em CSV, Excel e PDF. A medição da Estação 2 usa o limite de 2,70 V do Grupo 2. Veja as [instruções de bancada](docs/medicao-grupo-2.md). A validação com webcam, Arduino e mesa depende da bancada. Os pesos e datasets ficam na instalação local.
 
 ## Evolução do protótipo — 02/12/2026
 
@@ -125,7 +125,7 @@ As pastas dataset/, dataset_roboflow/, runs/ e o banco são criados/usados confo
 
 A branch publicada mantém as rotas originais e agora inclui as rotas de vídeo, comando web e análises descritas acima.
 
-Na cópia de desenvolvimento foram testados transmissão de vídeo do OpenCV ao navegador, controle manual pelo painel, estilo visual de central industrial e ferramentas de análise/relatórios. Uma primeira consolidação já está disponível nesta branch, inclusive `/analises`. O redesign completo local ainda deve ser revisado antes de sincronização.
+O supervisório reúne prévia da câmera, controle manual local sem Serial, filtros, relatórios e histórico. As páginas `/tensao`, `/ocorrencias`, `/analises/comparar` e `/roi` ficam no menu principal conforme o modo em uso.
 
 **Pendências de robustez identificadas no piloto:** no Windows do SENAI apareceram um `WinError 5` ao substituir o arquivo JPEG da prévia e um erro SQLite de banco somente leitura. O banco copiado para outro computador passou nos testes de integridade e escrita, mas isso **não demonstra** que o problema no PC do SENAI foi resolvido. A otimização da prévia atualmente limitada a **12 FPS** também permanece pendente.
 
@@ -317,7 +317,7 @@ Configure USE_SERIAL=True, SERIAL_PORT e BAUD_RATE. Feche o Monitor Serial antes
 
 ## PRÓXIMAS ETAPAS / PENDENTE
 
-1. **Consolidar o código local:** unificar os scripts experimentais de câmera e controle com o Flask principal, sem abrir a webcam duas vezes; manter a operação por `inferencia.py` + `supervisorio/app.py`. Revisar e validar os relatórios e o redesign.
+1. **Validar o supervisório em bancada:** verificar câmera, calibração da ROI, controle manual e relatórios no fluxo `inferencia.py` + `supervisorio/app.py`.
 2. **Validar a IA independentemente:** capturar imagens novas em outra sessão, dividir por sessão, gerar matriz de confusão e medir falsos OK/NOK.
 3. **Definir e simular contrato de comunicação:** início, resultado, ACK, erro e heartbeat com ID de ciclo, timeout e proteção contra duplicação. O controlador central deve impedir aprovação por ausência de resultado.
 4. **Integrar o Arduino real:** testar serial, I2C, controle de ciclo e interação com a mesa em conjunto com os grupos responsáveis. O supervisor não substitui intertravamentos físicos.

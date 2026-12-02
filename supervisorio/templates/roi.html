@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block titulo %}Área de inspeção{% endblock %}
+{% block subtitulo %}<p>Calibração da região de interesse (ROI)</p>{% endblock %}
+{% block atributos_main %} data-token="{{ roi_token }}"{% endblock %}
+{% block recursos %}<script defer src="{{ url_for('static', filename='roi.js') }}"></script>{% endblock %}
+{% block conteudo %}
+<section class="painel">
+  <h2>Delimitar a região da câmera</h2>
+  <p>Com a mesa parada, delimite a posição da Estação 3. A câmera exibe toda a cena, e a decisão considera a área selecionada.</p>
+  <p id="roi-state" class="status" role="status">Consultando a estação…</p>
+  <div class="roi-actions">
+    <button id="roi-capture" type="button">Capturar imagem atual</button>
+    <button id="roi-reset" type="button">Limpar seleção</button>
+  </div>
+  <canvas id="roi-canvas" hidden aria-label="Imagem congelada para desenhar a região de inspeção"></canvas>
+  <p>Arraste sobre a imagem ou digite as coordenadas abaixo. Inclua a tampa e o suporte com uma pequena margem.</p>
+  <div class="roi-coords">
+    <label>X (%) <input id="rx" type="number" min="0" max="100" step="0.1"></label>
+    <label>Y (%) <input id="ry" type="number" min="0" max="100" step="0.1"></label>
+    <label>Largura (%) <input id="rw" type="number" min="8" max="100" step="0.1"></label>
+    <label>Altura (%) <input id="rh" type="number" min="8" max="100" step="0.1"></label>
+  </div>
+  <div class="roi-actions"><button id="roi-save" class="principal" type="button" disabled>Salvar área</button></div>
+  <p id="roi-msg" role="status"></p>
+</section>
+<section class="painel">
+  <h2>Validação</h2>
+  <p id="roi-applied">—</p>
+  <p>Salve com a inferência em modo manual e Serial desligada. Reinicie apenas a inferência para aplicar. Não use o D8 conectado à mesa durante a calibração.</p>
+  <p>A ROI não confirma a parada da mesa nem substitui o rearme. Detecções na borda bloqueiam a decisão até a cena ficar inequívoca.</p>
+</section>
+{% endblock %}

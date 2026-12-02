@@ -5,19 +5,21 @@ VERSAO DE BANCADA - NAO CONECTAR AO MESTRE OU AO MOTOR NESTA ETAPA.
 
 Arquivos:
 - Estacoes_2_3_Integradas.ino = firmware do Uno compartilhado
-- ler_tensao.py = leitura de TENSAO;valor;resultado em Serial
+- ler_tensao.py = leitor Serial dos formatos integrado, anterior e avulso do Grupo 2
 - teste_comunicacao.py = simulacao de START/INICIO/RESULTADO SEM camera
 
 1) ELETRICA (APENAS COM O SISTEMA DESENERGIZADO):
-- A0: ponto central do divisor de tensao 10 kOhm / 10 kOhm.
-- Divisor: +pilha -> R1=10k -> ponto central -> R2=10k -> negativo da pilha.
+- A0: ponto central do divisor de tensao 30 kOhm / 7,5 kOhm.
+- Divisor: +pilha -> R1=30k -> ponto central -> R2=7,5k -> negativo da pilha.
 - Ponto central -> A0. Negativo da pilha -> GND do Uno.
-- Para uma pilha de 1,5V, o A0 deve receber aprox. 0,75V.
-- Referencia analogica: INTERNAL ~1,1V. Acima de ~2,2V na pilha,
-  a medicao satura. O pino A0 deve permanecer dentro dos limites eletricos
-  do Arduino. NAO conectar baterias de tracao ou tensoes industriais.
+- Para uma entrada de 3,0 V, o A0 deve receber aprox. 0,60 V.
+- Referencia analogica: DEFAULT, nominalmente 5 V no Uno R3.
+- Aprovacao a partir de 2,70 V. O fundo de escala teorico de 25 V descreve
+  a conversao do ADC e nao constitui uma tensao de operacao autorizada.
+  O pino A0 deve permanecer dentro dos limites eletricos do Arduino.
+- D8 continua reservado ao pulso de liberacao. Os LEDs opcionais D8/D9
+  do sketch avulso foram omitidos nos firmwares compartilhados.
 - R1, R2 e Vref devem ser conferidos/calibrados com multimetro.
-- A bateria nominal de 3 V ainda exige ajuste de divisor e calibracao.
 
 2) TCRT5000 NU, OPCIONAL NESTA PRIMEIRA ETAPA:
 - Conferir polaridade dos 4 terminais no datasheet, antes de ligar.
@@ -39,21 +41,19 @@ Arquivos:
 - Arduino IDE: abrir Estacoes_2_3_Integradas.ino
 - Ferramentas -> Placa -> Arduino Uno; escolher porta COM; clicar Carregar.
 - Isso substitui o firmware gravado; confirmar que a placa e a do grupo.
-- Monitor Serial: 9600 baud; devem aparecer mensagens TENSAO a cada ~1s.
+- Monitor Serial: 9600 baud; devem aparecer mensagens TENSAO a cada ~0,54 s.
 
 5) LER PELO PYTHON (fechar Monitor Serial primeiro):
-  .\.venv\Scripts\python.exe Estacoes_2_3_Integradas\ler_tensao.py COM10
-- Trocar COM10 pela porta da sua placa.
-- Para registrar leituras experimentais, ainda nao calibradas:
-  .\.venv\Scripts\python.exe Estacoes_2_3_Integradas\ler_tensao.py COM10 --gravar
+  .\.venv\Scripts\python.exe Estacoes_2_3_Integradas\ler_tensao.py COM3
+- Trocar COM3 pela porta da sua placa.
+- Apos testar o circuito e validar com multimetro, para registrar:
+  .\.venv\Scripts\python.exe Estacoes_2_3_Integradas\ler_tensao.py COM3 --gravar
 - Banco separado: Estacoes_2_3_Integradas\tensao_estacao2.db
-- Abra o supervisório em /tensao. O painel marca saturacao como nao validada.
 - NAO rodar este leitor junto com inferencia.py caso ela esteja usando a
   mesma porta COM; uma unica aplicacao controla a porta Serial.
-- USE_SERIAL=False na inferencia durante este teste.
 
 6) PROTOCOLO BANCADA (SEM MOTOR):
-Arduino -> PC: TENSAO;<V>;<APROVADO|REPROVADO>
+Arduino -> PC: TENSAO;<V>;<APROVADO|REPROVADO>;GRUPO2
 Arduino -> PC: START;<seq> (apos deteccao do TCRT5000)
 PC -> Arduino: INICIO;<seq>;<uuid32>
 Arduino -> PC: PRONTO;<uuid32>
@@ -62,10 +62,11 @@ Arduino -> PC: ACK;<uuid32>;<resultado>
 Arduino -> PC: PULSO_CONCLUIDO;<uuid32> (apos pulso D8)
 
 - Para testar o protocolo com respostas SIMULADAS de camera (SEM mestre):
-  .\.venv\Scripts\python.exe Estacoes_2_3_Integradas\teste_comunicacao.py COM10
+  .\.venv\Scripts\python.exe Estacoes_2_3_Integradas\teste_comunicacao.py COM3
 - Esse script simula OK/NOK/INCONCLUSIVO. NAO e a inferencia real.
 
-7) INTEGRACAO PYTHON:
-- Aba de tensao implementada no Flask. A conexao Serial ainda e separada.
-- O processo Python definitivo devera ler a mesma porta USB para tratar
-  tanto TENSAO quanto START/RESULTADO, sem leitores simultaneos.
+7) SUPERVISORIO:
+- A aba Tensao le as medicoes gravadas com --gravar e identifica o criterio usado.
+- Na primeira gravacao, o leitor acrescenta o campo de perfil ao banco existente.
+  As linhas antigas permanecem com o resultado do firmware anterior.
+- A mesma porta USB continua sendo utilizada por um processo por vez.

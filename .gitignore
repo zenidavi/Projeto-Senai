@@ -33,3 +33,6 @@ inspecoes_imagens/
 *.sqlite-shm
 backup_*/
 .venv*/
+
+# Calibracao local da camera
+roi_estacao3.json

@@ -2,7 +2,7 @@
   SENAI / VOLKSWAGEN - ESTACOES 2 E 3 - PROTOTIPO DE BANCADA
   Arduino Uno R3 (ATmega328P, 5 V).
 
-  Estacao 2: A0 = tensao de pilha via divisor 10k/10k (referencia 1,1 V).
+  Estacao 2: A0 = tensao de pilha via divisor 30k/7,5k (referencia nominal de 5 V).
   Estacao 3: D2 = TCRT5000 com fototransistor + pull-up EXTERNO.
   Saida:   D8 = pulso de liberacao para o mestre (5 V, max. 1 pulso/ciclo).
   USB: Serial 9600 baud; nao use D0/D1 para outros sinais.
@@ -26,13 +26,13 @@ const byte PINO_SENSOR = 2;
 const byte PINO_LIBERAR = 8;
 
 // ===== ESTACAO 2 =====
-const float R1_OHMS = 10000.0f;
-const float R2_OHMS = 10000.0f;
-const float VREF_INTERNA = 1.10f;  // CALIBRAR com multimetro
-const float TENSAO_MINIMA_V = 1.10f;
+const float R1_OHMS = 30000.0f;
+const float R2_OHMS = 7500.0f;
+const float VREF_ADC = 5.0f;  // Conferir a referencia real do Uno com multimetro
+const float TENSAO_MINIMA_V = 2.70f;
 const byte NUM_AMOSTRAS = 20;
-const unsigned long ENTRE_AMOSTRAS_MS = 5UL;
-const unsigned long ENTRE_MEDICOES_MS = 1000UL;
+const unsigned long ENTRE_AMOSTRAS_MS = 2UL;
+const unsigned long ENTRE_MEDICOES_MS = 540UL;
 unsigned long ultimaMedicaoInicio = 0;
 unsigned long ultimaAmostra = 0;
 unsigned long somaADC = 0;
@@ -189,12 +189,13 @@ void atualizarTensao(unsigned long agora) {
   ++amostras;
   if (amostras == NUM_AMOSTRAS) {
     float mediaADC = float(somaADC) / NUM_AMOSTRAS;
-    float tensaoPilha = (mediaADC * VREF_INTERNA / 1024.0f)
+    float tensaoPilha = (mediaADC * VREF_ADC / 1023.0f)
                         * (R1_OHMS + R2_OHMS) / R2_OHMS;
     Serial.print(F("TENSAO;"));
     Serial.print(tensaoPilha, 2);
     Serial.print(';');
-    Serial.println(tensaoPilha >= TENSAO_MINIMA_V ? F("APROVADO") : F("REPROVADO"));
+    Serial.print(tensaoPilha >= TENSAO_MINIMA_V ? F("APROVADO") : F("REPROVADO"));
+    Serial.println(F(";GRUPO2"));
     amostrando = false;
   }
 }
@@ -238,7 +239,7 @@ void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(PINO_LIBERAR, LOW);
   digitalWrite(LED_BUILTIN, LOW);
-  analogReference(INTERNAL);
+  analogReference(DEFAULT);
   delay(15); // estabiliza apenas na inicializacao
   analogRead(PINO_TENSAO);
   Serial.begin(9600);

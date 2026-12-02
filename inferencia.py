@@ -13,7 +13,9 @@ from supervisorio.database import (
 )
 
 from ciclo import CicloInspecao
+from serial_camera import SerialCamera, PresencaCamera, classificar_presenca
 from uuid import uuid4
+from roi_estacao3 import carregar as carregar_roi, limites as limites_roi, situar as situar_roi
 
 import hashlib
 import re
@@ -73,7 +75,7 @@ def abrir_camera(indice=cfg.CAM_INDEX):
 # PROCESSAMENTO YOLO
 # ==========================================================
 
-def processar_frame(model, frame):
+def processar_frame(model, frame, roi=None, metricas=None):
     resultado = model.predict(
         frame,
         conf=cfg.CONF_THRESHOLD,
@@ -82,14 +84,38 @@ def processar_frame(model, frame):
     )[0]
 
     deteccoes = []
-
+    if roi is None:
+        for box in resultado.boxes:
+            deteccoes.append({"classe": resultado.names[int(box.cls.item())],
+                              "confianca": float(box.conf.item())})
+        return resultado.plot(), deteccoes
+    import cv2
+    altura, largura = frame.shape[:2]
+    area = limites_roi(roi, largura, altura, cfg.CAM_INDEX)
+    preview = frame.copy()
+    contagem = {"DENTRO": 0, "FORA": 0, "BORDA": 0}
     for box in resultado.boxes:
-        deteccoes.append({
-            "classe": resultado.names[int(box.cls.item())],
-            "confianca": float(box.conf.item())
-        })
-
-    return resultado.plot(), deteccoes
+        classe = resultado.names[int(box.cls.item())]
+        confianca = float(box.conf.item())
+        xy = box.xyxy[0].tolist()
+        local = situar_roi(xy, area)
+        contagem[local] += 1
+        if local == "DENTRO":
+            deteccoes.append({"classe": classe, "confianca": confianca})
+        cor = (0, 210, 110) if local == "DENTRO" else ((0, 180, 255) if local == "BORDA" else (140,140,140))
+        if all(__import__('math').isfinite(v) for v in xy):
+            x1,y1,x2,y2 = map(int,xy)
+            cv2.rectangle(preview,(x1,y1),(x2,y2),cor,2)
+            cv2.putText(preview,f"{classe} {confianca:.0%} {local}",(max(0,x1),max(15,y1-5)),cv2.FONT_HERSHEY_SIMPLEX,.45,cor,1)
+    l,t,r,b = map(int,area)
+    cv2.rectangle(preview,(l,t),(r,b),(0,230,110),2)
+    cv2.putText(preview,"ROI ESTACAO 3",(l+3,min(altura-5,t+16)),cv2.FONT_HERSHEY_SIMPLEX,.45,(0,230,110),1)
+    if metricas is not None:
+        metricas.update(roi_dentro=contagem["DENTRO"],roi_fora=contagem["FORA"],roi_borda=contagem["BORDA"])
+    # Marcador interno: impede tanto classificacao quanto rearme se houver caixa na borda.
+    if contagem["BORDA"]:
+        deteccoes.append({"classe":"__roi_ambigua__", "confianca":1.0})
+    return preview, deteccoes
 
 
 def determinar_resultado(deteccoes, limiar=cfg.CONF_THRESHOLD):
@@ -678,7 +704,9 @@ def registrar_ciclo(
     frame=None,
     modelo_versao="não informado",
     db_path=cfg.DATABASE_PATH,
-    origem="real"
+    origem="real",
+    controle_camera=None,
+    liberar_camera=False
 ):
 
     imagem, aviso = salvar_imagem(
@@ -708,11 +736,10 @@ def registrar_ciclo(
         db_path=db_path
     )
 
-    status_serial = transmitir_resultado(
-        porta,
-        evento["resultado"],
-        evento["ciclo_id"]
-    )
+    if controle_camera is not None:
+        status_serial = controle_camera.finalizar(evento["ciclo_id"], evento["resultado"], liberar_camera)
+    else:
+        status_serial = transmitir_resultado(porta, evento["resultado"], evento["ciclo_id"])
 
     atualizar_serial(
         identificador,
@@ -754,6 +781,14 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
 
     cap = None
     porta = None
+    controle_camera = None
+    bancada = getattr(cfg, "CAMERA_PULSO_BANCADA", False)
+    presenca = PresencaCamera(cfg.STABLE_FRAMES, cfg.REARM_FRAMES)
+    usa_vazio = False
+    presenca_visual = None
+    roi = None
+    if bancada:
+        ler_comando_web = None  # Nenhum comando web pode iniciar pulso físico.
     cv2 = None
     ultimo_frame = None
 
@@ -817,6 +852,24 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
             cfg.HEARTBEAT_SECONDS
         ):
 
+            if bancada:
+                if estado.get("estado") == "FALHA" or (controle_camera and controle_camera.falha):
+                    estado["rearme"] = "BLOQUEADO"
+                elif ciclo is not None and ciclo.estado == "INSPECIONANDO":
+                    estado["rearme"] = "INSPECIONANDO"
+                elif controle_camera is None:
+                    estado["rearme"] = "INICIALIZANDO"
+                elif controle_camera.concluido or not presenca.armado:
+                    estado["rearme"] = "AGUARDANDO_RETIRADA" if controle_camera.concluido else "AGUARDANDO_VAZIO"
+                elif agora - ciclo.ultimo_fim < ciclo.cooldown:
+                    estado["rearme"] = "INTERVALO"
+                elif presenca_visual is True:
+                    estado["rearme"] = "CONFIRMANDO_PECA"
+                else:
+                    estado["rearme"] = "PRONTO"
+                estado["presenca_visual"] = ("PECA" if presenca_visual is True else
+                                              "VAZIO" if presenca_visual is False else "INCERTA")
+                estado["rearme_vazio_explicito"] = usa_vazio
             if preview_web is not None:
                 estado.update(preview_web.metricas)
 
@@ -833,7 +886,7 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
     # ------------------------------------------------------
 
     def concluir(
-        evento
+        evento, liberar_camera=False
     ):
 
         nonlocal ultima
@@ -845,7 +898,8 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
             estado.get(
                 "modelo_versao",
                 "não informado"
-            )
+            ),
+            controle_camera=controle_camera, liberar_camera=liberar_camera
         )
 
         ultima = evento
@@ -894,9 +948,15 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
                 "serial"
             ] = "conectada"
 
-        publicar(
-            True
-        )
+        if bancada and info["serial_status"] != "confirmado":
+            estado.update(estado="FALHA", motivo="Pulso bloqueado ou nao confirmado; reinicie com bancada vazia.")
+            publicar(True)
+            if ciclo.estado == "CONCLUIDO":
+                raise RuntimeError(estado["motivo"])
+            return
+        if bancada:
+            presenca.bloquear()
+        publicar(True)
 
 
     # ======================================================
@@ -970,7 +1030,18 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
 
         etapa = "modelo"
 
+        roi = carregar_roi()
+        if cfg.USE_SERIAL and roi is None:
+            raise RuntimeError("ROI nao configurada. Calibre primeiro em modo manual sem Serial.")
+        estado.update(roi_aplicada=roi, roi_camera=cfg.CAM_INDEX,
+                      roi_modo_manual=not cfg.USE_SERIAL and cfg.INSPECTION_MODE == "manual")
+        print("ROI: " + ("ativa" if roi else "nao configurada (somente teste sem Serial)"))
         model = carregar_modelo()
+        nomes_modelo = set(model.names.values())
+        usa_vazio = "vazio" in nomes_modelo
+        if usa_vazio and not set(cfg.CLASS_RESULTS).issubset(nomes_modelo):
+            raise ValueError("Modelo com vazio deve conter tampa_ok e tampa_nok.")
+        print("Presenca: " + ("classe vazio explicita" if usa_vazio else "modo legado (ausencia de deteccao)"))
 
         estado.update(
 
@@ -1010,6 +1081,10 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
         # --------------------------------------------------
 
         porta = conectar_serial()
+        if bancada:
+            controle_camera = SerialCamera(porta, timeout=2.0)
+            controle_camera.conectar()
+            print("MODO BANCADA: D8 desconectado do mestre. Aguarde camera vazia.")
 
         if cfg.USE_SERIAL:
 
@@ -1041,7 +1116,7 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
         )
 
 
-        bloqueio_auto = False
+        bloqueio_auto = usa_vazio
 
         ausentes = 0
 
@@ -1050,10 +1125,10 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
             "Estação pronta."
         )
 
-        print(
-            "START do mestre "
-            "ou tecla I = iniciar."
-        )
+        if bancada:
+            print("Camera automatica: vazio inicial, deteccao estavel, um pulso por ciclo.")
+        else:
+            print("START do mestre ou tecla I = iniciar.")
 
         print(
             "Q = sair."
@@ -1071,11 +1146,11 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
             # LER COMANDO DO ARDUINO
             # ----------------------------------------------
 
-            comando_arduino = (
-                ler_comando_arduino(
-                    porta
-                )
-            )
+            if bancada:
+                controle_camera.drenar()
+                comando_arduino = None
+            else:
+                comando_arduino = ler_comando_arduino(porta)
 
 
             # ----------------------------------------------
@@ -1157,10 +1232,7 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
             if preview_web is not None:
                 inicio_inferencia = time.perf_counter()
             preview, deteccoes = (
-                processar_frame(
-                    model,
-                    frame
-                )
+                processar_frame(model, frame, roi, estado)
             )
             if preview_web is not None:
                 preview_web.metricas['latencia_inferencia_ms'] = round(1000 * (time.perf_counter() - inicio_inferencia), 2)
@@ -1185,24 +1257,36 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
             )
 
 
-            if deteccoes:
-
-                ausentes = 0
-
+            estado.update(roi_largura=frame.shape[1], roi_altura=frame.shape[0])
+            if any(d["classe"] == "__roi_ambigua__" for d in deteccoes):
+                presenca_visual, decisao, motivo = None, None, "ROI_AMBIGUA"
             else:
-
+                presenca_visual = classificar_presenca(deteccoes, usa_vazio, cfg.CLASS_RESULTS, cfg.CONF_THRESHOLD)
+            if presenca_visual is False:
                 ausentes += 1
+            else:
+                ausentes = 0
+            if usa_vazio and presenca_visual is False:
+                motivo = "SUPORTE_VAZIO"
 
 
             # ----------------------------------------------
             # MODO AUTOMÁTICO
             # ----------------------------------------------
 
-            if (
-                cfg.INSPECTION_MODE
-                ==
-                "automatico"
-            ):
+            if bancada:
+                agora = time.monotonic()
+                pronto = presenca.atualizar(presenca_visual, agora)
+                if controle_camera.concluido and presenca.armado:
+                    controle_camera.rearmar()
+                    print("Rearmado: retirada visual confirmada.")
+                if pronto and controle_camera.id is None and ciclo.estado != "INSPECIONANDO":
+                    if ciclo.iniciar():
+                        controle_camera.iniciar(ciclo.ciclo_id)
+                        presenca.bloquear()
+                        estado.update(estado=ciclo.estado, ciclo_id=ciclo.ciclo_id, motivo="")
+                        publicar(True)
+            elif cfg.INSPECTION_MODE == "automatico":
 
                 if (
                     ausentes
@@ -1213,7 +1297,7 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
                     bloqueio_auto = False
 
                 if (
-                    deteccoes
+                    presenca_visual is True
                     and
                     not bloqueio_auto
                     and
@@ -1262,9 +1346,10 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
 
                 etapa = "persistencia"
 
-                concluir(
-                    evento
-                )
+                # Ausencia/ambiguidade no frame final nao autoriza movimento.
+                # INCONCLUSIVO por classificacao instavel pode liberar com uma tampa detectada.
+                concluir(evento, liberar_camera=(bancada and len(deteccoes) == 1
+                         and decisao is not None and ciclo.estado == "CONCLUIDO"))
 
 
             # ----------------------------------------------
@@ -1386,7 +1471,9 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
             )
 
 
-            if decisao:
+            if usa_vazio and presenca_visual is False:
+                classe = "Suporte vazio"
+            elif decisao:
 
                 classe = (
 
