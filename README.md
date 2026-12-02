@@ -4,7 +4,28 @@
 
 > **Consolidação publicada:** o repositório agora integra prévia de câmera no supervisório, botão local de inspeção manual sem Serial, página `/analises` e relatórios CSV/PDF. O redesign completo de central de controle, os pesos `best.pt` e os datasets continuam fora desta branch. A integração com webcam e Arduino físicos ainda precisa ser validada.
 
-## Estado do projeto
+## Evolução do protótipo — 02/12/2026
+
+O projeto SENAI Volkswagen é uma célula didática de manufatura de um protótipo de bateria automotiva, organizada em quatro tactos de uma mesa giratória.
+
+| Tacto | Função |
+|---|---|
+| 1 | Inserção da bateria |
+| 2 | Medição de tensão |
+| 3 | Inspeção visual com inteligência artificial |
+| 4 | Retirada da peça para armazenamento ou retrabalho |
+
+Na versão de desenvolvimento local, a Estação 3 evoluiu para o modelo YOLOv8 V4, com delimitação da região de interesse (ROI), confirmação estável e rearme por retirada visual da peça. O sistema registra o resultado e comunica a conclusão ao Arduino por Serial USB. O Arduino da estação emite um pulso no D8 destinado ao D9 do mestre.
+
+Nos testes locais de 26/11, foram registrados ciclos OK e NOK, com confirmação Serial pelo Arduino da câmera e rearme entre inspeções. A confirmação Serial não comprova, isoladamente, que o mestre recebeu o pulso ou que a mesa realizou o giro.
+
+O supervisório local reúne acompanhamento da inspeção, histórico, evidências e análises; em 02/12, seu servidor Flask foi iniciado no PC e configurado para acesso pela rede local. O acesso efetivo por outro dispositivo depende da conectividade e das permissões de rede.
+
+A integração projetada da mesa usa giros de 90°, acionamento bimanual nos giros 1, 2 e 4, liberação pela câmera no giro 3 e indicação dos tactos por LCD I2C. A validação de segurança, posição física, parada de emergência e sequência completa das quatro estações exige testes específicos com o instrutor.
+
+**Estado da publicação:** esta seção descreve a evolução local relatada pelo grupo. A atualização integral do código, firmwares, configuração V4 e testes ainda não foi incorporada à branch principal. O conteúdo abaixo documenta a versão anteriormente publicada. A integração anterior das Estações 2 e 3 pode ser consultada no [Pull Request #2](https://github.com/zenidavi/Projeto-Senai/pull/2). Pesos treinados e datasets continuam fora do Git.
+
+## Estado da versão publicada
 
 | Componente | Situação |
 |---|---|
@@ -32,10 +53,6 @@ Foi treinado um **YOLOv8n** para duas classes, `tampa_ok` e `tampa_nok`, com ima
 **Limitação dos resultados:** a validação teve **apenas 12 imagens (7 OK, 5 NOK)**. O valor de mAP não representa uma taxa de acerto garantida na operação real. Precisamos de um conjunto independente coletado em outras sessões, posições e iluminações, evitando imagens quase idênticas em treino e teste. A detecção de faces verde/vermelha valida o fluxo de software, **não** constitui detecção de defeitos físicos industriais.
 
 Os arquivos `best.pt`, `dataset/`, `dataset_roboflow/` e os bancos SQLite não são publicados no GitHub. Quem clonar este repositório precisará fornecer um modelo e um dataset próprios ou usar o simulador sem hardware.
-
-![Dashboard da Estação 3 com registros simulados](docs/images/dashboard-ciclos.png)
-
-*Captura de uma simulação: uma falha de câmera encerrou a tentativa como INCONCLUSIVO. O processo já estava parado na imagem, por isso a estação aparece sem conexão.*
 
 ## Começar pela demonstração sem hardware
 
