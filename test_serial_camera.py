@@ -25,6 +25,18 @@ class Testes(unittest.TestCase):
         for i in range(10): g.atualizar(False,12+i*.15)
         for i in range(4): self.assertFalse(g.atualizar(True,14+i*.1))
         self.assertTrue(g.atualizar(True,14.4))
+    def test_tempos_roi_v4(self):
+        g = PresencaCamera(5, 5, vazio_s=0.2, presente_s=1.5)
+        for t in (0, .1, .2, .3, .4):
+            self.assertFalse(g.atualizar(False, t))
+        self.assertTrue(g.armado)
+        for t in (1, 1.1, 1.2, 1.3, 2.49):
+            self.assertFalse(g.atualizar(True, t))
+        self.assertTrue(g.atualizar(True, 2.5))
+        g.bloquear()
+        self.assertFalse(g.atualizar(True, 4))
+        self.assertFalse(g.armado)
+
     def test_resultados(self):
         p=FakePort(); s=SerialCamera(p,.05);s.conectar()
         for i,r in enumerate(('OK','NOK','INCONCLUSIVO')):
