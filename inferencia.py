@@ -783,7 +783,12 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
     porta = None
     controle_camera = None
     bancada = getattr(cfg, "CAMERA_PULSO_BANCADA", False)
-    presenca = PresencaCamera(cfg.STABLE_FRAMES, cfg.REARM_FRAMES)
+    presenca = (
+        PresencaCamera(cfg.STABLE_FRAMES, cfg.ROI_REARM_FRAMES,
+                       vazio_s=cfg.ROI_EMPTY_SECONDS,
+                       presente_s=cfg.ROI_PRESENT_SECONDS)
+        if bancada else PresencaCamera(cfg.STABLE_FRAMES, cfg.REARM_FRAMES)
+    )
     usa_vazio = False
     presenca_visual = None
     roi = None
@@ -1041,7 +1046,7 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
         usa_vazio = "vazio" in nomes_modelo
         if usa_vazio and not set(cfg.CLASS_RESULTS).issubset(nomes_modelo):
             raise ValueError("Modelo com vazio deve conter tampa_ok e tampa_nok.")
-        print("Presenca: " + ("classe vazio explicita" if usa_vazio else "modo legado (ausencia de deteccao)"))
+        print("Presenca: " + ("ROI: vazio explicito ou ausencia de deteccao" if bancada and roi is not None else ("classe vazio explicita" if usa_vazio else "modo legado (ausencia de deteccao)")))
 
         estado.update(
 
@@ -1126,7 +1131,7 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
         )
 
         if bancada:
-            print("Camera automatica: vazio inicial, deteccao estavel, um pulso por ciclo.")
+            print("Camera automatica: rearme pela ROI, um pulso por ciclo.")
         else:
             print("START do mestre ou tecla I = iniciar.")
 
@@ -1260,6 +1265,9 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
             estado.update(roi_largura=frame.shape[1], roi_altura=frame.shape[0])
             if any(d["classe"] == "__roi_ambigua__" for d in deteccoes):
                 presenca_visual, decisao, motivo = None, None, "ROI_AMBIGUA"
+            elif bancada and roi is not None and not deteccoes:
+                # Ausencia de deteccao na ROI e uma heuristica visual, nao um sensor de seguranca.
+                presenca_visual = False
             else:
                 presenca_visual = classificar_presenca(deteccoes, usa_vazio, cfg.CLASS_RESULTS, cfg.CONF_THRESHOLD)
             if presenca_visual is False:
@@ -1267,7 +1275,7 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
             else:
                 ausentes = 0
             if usa_vazio and presenca_visual is False:
-                motivo = "SUPORTE_VAZIO"
+                motivo = "SUPORTE_VAZIO" if deteccoes else "SEM_TAMPA_ROI"
 
 
             # ----------------------------------------------
@@ -1472,7 +1480,7 @@ def executar_inferencia(preview_web=None, ler_comando_web=None):
 
 
             if usa_vazio and presenca_visual is False:
-                classe = "Suporte vazio"
+                classe = "Suporte vazio" if deteccoes else "Sem tampa na ROI"
             elif decisao:
 
                 classe = (

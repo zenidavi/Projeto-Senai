@@ -4,6 +4,10 @@
 
 > **Supervisório Midnight:** operação, tensão, ocorrências, análises, comparação e calibração da área de inspeção usam a mesma navegação. O painel exporta relatórios em CSV, Excel e PDF. A medição da Estação 2 usa o limite de 2,70 V do Grupo 2. Veja as [instruções de bancada](docs/medicao-grupo-2.md). A validação com webcam, Arduino e mesa depende da bancada. Os pesos e datasets ficam na instalação local.
 
+## Estação 3 — recuperação do V4 (04/12/2026)
+
+O backup recuperado contém os pesos V4 originais (três classes: `tampa_ok`, `tampa_nok`, `vazio`), a exportação de 233 imagens e a calibração local. Esta atualização configura o código para o V4, reaplica os parâmetros de rearme registrados em 26/11 e mantém o supervisório Midnight. Os dados binários não foram versionados neste commit. Consulte o [guia de recuperação do V4](docs/recuperacao-estacao3-v4.md) para instalação, hash dos pesos, dataset, ROI e comandos. As seções históricas abaixo descrevem versões anteriores.
+
 ## Evolução do protótipo — 02/12/2026
 
 O projeto SENAI Volkswagen é uma célula didática de manufatura de um protótipo de bateria automotiva, organizada em quatro tactos de uma mesa giratória.
@@ -23,7 +27,7 @@ O supervisório local reúne acompanhamento da inspeção, histórico, evidênci
 
 A integração projetada da mesa usa giros de 90°, acionamento bimanual nos giros 1, 2 e 4, liberação pela câmera no giro 3 e indicação dos tactos por LCD I2C. A validação de segurança, posição física, parada de emergência e sequência completa das quatro estações exige testes específicos com o instrutor.
 
-**Estado da publicação:** esta seção descreve a evolução local relatada pelo grupo. A atualização integral do código, firmwares, configuração V4 e testes ainda não foi incorporada à branch principal. O conteúdo abaixo documenta a versão anteriormente publicada. A integração anterior das Estações 2 e 3 pode ser consultada no [Pull Request #2](https://github.com/zenidavi/Projeto-Senai/pull/2). Pesos treinados e datasets continuam fora do Git.
+**Estado da publicação:** esta seção descreve a evolução local relatada pelo grupo. A configuração V4 e o rearme foram reconciliados com o código publicado; os pesos, dataset, calibração local e os demais arquivos do backup permanecem separados. O conteúdo abaixo documenta a versão anteriormente publicada. A integração anterior das Estações 2 e 3 pode ser consultada no [Pull Request #2](https://github.com/zenidavi/Projeto-Senai/pull/2). Pesos treinados e datasets continuam fora do Git.
 
 ## Estado da versão publicada
 

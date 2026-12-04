@@ -257,7 +257,7 @@ class ScriptsTests(unittest.TestCase):
                 with redirect_stdout(texto):
                     self.assertEqual(treinar.main(), 0)
                 self.assertIn(str(best.resolve()), texto.getvalue())
-                self.assertEqual(model.train.call_args.kwargs["name"], "tampa")
+                self.assertEqual(model.train.call_args.kwargs["name"], treinar.TRAIN_NAME)
                 check.assert_called_with(str(yaml), autodownload=False)
                 check.side_effect = ValueError("dataset inválido")
                 with redirect_stdout(io.StringIO()):

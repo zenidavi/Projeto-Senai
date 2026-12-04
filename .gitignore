@@ -5,6 +5,7 @@ env/
 # Dataset de imagens (muito grande para o Git)
 dataset/
 dataset_roboflow/
+dataset_roboflow_*/
 
 # Modelos treinados (arquivos grandes)
 runs/
@@ -36,3 +37,9 @@ backup_*/
 
 # Calibracao local da camera
 roi_estacao3.json
+
+# Configuracoes privadas e arquivos de transporte
+.env*
+*.zip
+*.rar
+dependencias-offline/
